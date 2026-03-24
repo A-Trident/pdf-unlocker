@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PDF Unlocker Pro</title>
+
+<!-- Favicon -->
+<link rel="icon" type="image/png" href="./AVSA_icon.png">
+
+<!-- Bootstrap -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+
+<!-- PDF Libraries -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+
+<style>
+body {
+    background: radial-gradient(circle at top, #0f172a, #020617);
+    font-family: 'Segoe UI', sans-serif;
+}
+
+/* Center Layout */
+.wrapper {
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* Card */
+.card-ui {
+    width: 420px;
+    padding: 35px;
+    border-radius: 18px;
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    color: #e2e8f0;
+}
+
+/* Title */
+.title {
+    font-weight: 600;
+    margin-bottom: 25px;
+    text-align: center;
+    font-size: 18px;
+}
+
+/* Drop Area */
+.drop-area {
+    border: 2px dashed rgba(148,163,184,0.4);
+    border-radius: 14px;
+    padding: 30px;
+    text-align: center;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.drop-area:hover {
+    border-color: #22c55e;
+    background: rgba(34,197,94,0.08);
+}
+
+.drop-area.dragover {
+    background: rgba(34,197,94,0.12);
+}
+
+.file-name {
+    font-size: 13px;
+    color: #94a3b8;
+}
+
+/* Input */
+.form-control {
+    margin-top: 15px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: white;
+}
+
+.form-control:focus {
+    border-color: #22c55e;
+    box-shadow: 0 0 0 2px rgba(34,197,94,0.2);
+}
+
+/* Button */
+.btn-unlock {
+    margin-top: 15px;
+    width: 100%;
+    padding: 12px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    border: none;
+    font-weight: 600;
+    color: white;
+    transition: 0.3s;
+}
+
+.btn-unlock:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px rgba(34,197,94,0.3);
+}
+
+/* Progress */
+.progress {
+    height: 6px;
+    margin-top: 12px;
+    display: none;
+}
+
+/* Status */
+#status {
+    margin-top: 15px;
+    font-size: 13px;
+    text-align: center;
+}
+
+/* Logo hover */
+.title img {
+    transition: 0.3s;
+}
+.title img:hover {
+    transform: scale(1.1);
+    filter: drop-shadow(0 0 10px #22c55e);
+}
+</style>
+</head>
+
+<body>
+
+<div class="wrapper">
+    <div class="card-ui">
+
+        <!-- Title with Logo -->
+        <div class="title d-flex align-items-center justify-content-center gap-2">
+            <img src="./AVSA_icon.png" width="28">
+            <span>PDF Unlocker Pro</span>
+        </div>
+
+        <!-- Drop Area -->
+        <div id="dropArea" class="drop-area">
+            <i class="bi bi-file-earmark-lock fs-1 text-success"></i>
+            <div class="fw-semibold mt-2">Drag & Drop PDF</div>
+            <div class="file-name" id="fileName">No file selected</div>
+            <input type="file" id="pdfFile" hidden>
+        </div>
+
+        <!-- Password -->
+        <input type="password" id="password" class="form-control" placeholder="Enter PDF Password">
+
+        <!-- Button -->
+        <button class="btn-unlock" onclick="removePassword()">
+            <i class="bi bi-unlock-fill me-2"></i> Unlock PDF
+        </button>
+
+        <!-- Progress -->
+        <div class="progress" id="progressBar">
+            <div class="progress-bar progress-bar-striped progress-bar-animated"></div>
+        </div>
+
+        <!-- Status -->
+        <div id="status"></div>
+
+    </div>
+</div>
+
+<script>
+const dropArea = document.getElementById("dropArea");
+const fileInput = document.getElementById("pdfFile");
+const fileName = document.getElementById("fileName");
+
+dropArea.onclick = () => fileInput.click();
+
+fileInput.onchange = () => {
+    fileName.innerText = fileInput.files[0]?.name || "No file selected";
+};
+
+dropArea.ondragover = e => {
+    e.preventDefault();
+    dropArea.classList.add("dragover");
+};
+
+dropArea.ondragleave = () => {
+    dropArea.classList.remove("dragover");
+};
+
+dropArea.ondrop = e => {
+    e.preventDefault();
+    fileInput.files = e.dataTransfer.files;
+    fileName.innerText = fileInput.files[0].name;
+};
+
+async function removePassword() {
+    const password = document.getElementById('password').value;
+    const status = document.getElementById('status');
+    const progressBar = document.getElementById('progressBar');
+
+    if (!fileInput.files.length) {
+        status.innerHTML = "<span class='text-danger'>Upload a PDF first</span>";
+        return;
+    }
+
+    progressBar.style.display = "block";
+    status.innerText = "Processing...";
+
+    const reader = new FileReader();
+    const file = fileInput.files[0];
+
+    reader.onload = async function () {
+        try {
+            const typedArray = new Uint8Array(reader.result);
+
+            const pdf = await pdfjsLib.getDocument({
+                data: typedArray,
+                password: password
+            }).promise;
+
+            const newPdf = await PDFLib.PDFDocument.create();
+
+            for (let i = 1; i <= pdf.numPages; i++) {
+                status.innerText = `Processing ${i}/${pdf.numPages}`;
+
+                const page = await pdf.getPage(i);
+                const viewport = page.getViewport({ scale: 2 });
+
+                const canvas = document.createElement("canvas");
+                const ctx = canvas.getContext("2d");
+
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+
+                await page.render({ canvasContext: ctx, viewport }).promise;
+
+                const img = await newPdf.embedPng(canvas.toDataURL());
+                const pdfPage = newPdf.addPage([viewport.width, viewport.height]);
+
+                pdfPage.drawImage(img, {
+                    x: 0,
+                    y: 0,
+                    width: viewport.width,
+                    height: viewport.height
+                });
+            }
+
+            const pdfBytes = await newPdf.save();
+            const blob = new Blob([pdfBytes], { type: "application/pdf" });
+
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "Unlocked.pdf";
+            a.click();
+
+            status.innerHTML = "<span class='text-success'>✅ PDF unlocked successfully!</span>";
+        } catch (e) {
+            console.error(e);
+            status.innerHTML = "<span class='text-danger'>❌ Failed. Wrong password or unsupported PDF</span>";
+        }
+
+        progressBar.style.display = "none";
+    };
+
+    reader.readAsArrayBuffer(file);
+}
+</script>
+
+</body>
+</html>
